@@ -23,7 +23,7 @@
                     {{playing ? '⏸ 停止朗读' : '🔊 听全文'}}
                 </view>
                 <view class="action-chip" bindtap="toggleTranslation">
-                    {{showTranslation ? '隐藏翻译' : '显示翻译'}}
+                    {{showTranslation ? '隐藏翻译' : '全文翻译'}}
                 </view>
             </view>
             <view class="translation-box" wx:if="{{showTranslation && article.translation}}">
@@ -32,30 +32,76 @@
         </view>
 
         <view class="card reading-card">
-            <text class="reading-hint">点击单词查看释义</text>
+            <text class="reading-hint">点单词查释义 · 点句子可听可跟读</text>
             <view class="reading-body">
-                <block wx:for="{{tokens}}" wx:key="i">
-                    <text wx:if="{{item.kind === 'word'}}" class="tok-word" data-word="{{item.word}}" catchtap="onWordTap">{{item.text}}</text>
-                    <text wx:elif="{{item.kind === 'space'}}"> </text>
-                    <text wx:else class="tok-punct">{{item.text}}</text>
-                </block>
+                <view
+                    wx:for="{{sentences}}"
+                    wx:key="i"
+                    class="sentence {{activeSentence === item.i ? 'sentence-active' : ''}}"
+                    data-index="{{index}}"
+                    bindtap="onSentenceTap"
+                >
+                    <block wx:for="{{item.tokens}}" wx:for-item="tok" wx:key="i">
+                        <text wx:if="{{tok.kind === 'word'}}" class="tok-word" data-word="{{tok.word}}" catchtap="onWordTap">{{tok.text}}</text>
+                        <text wx:elif="{{tok.kind === 'space'}}"> </text>
+                        <text wx:else class="tok-punct">{{tok.text}}</text>
+                    </block>
+                </view>
+            </view>
+        </view>
+
+        <view class="card expr-card" wx:if="{{expressions.length > 0}}">
+            <text class="expr-title">📌 常用表达</text>
+            <view class="expr-item" wx:for="{{expressions}}" wx:key="en">
+                <text class="expr-scene">{{item.scene}}</text>
+                <text class="expr-en">{{item.en}}</text>
+                <text class="expr-zh">{{item.zh}}</text>
             </view>
         </view>
     </block>
 
-    <view class="popup-mask" wx:if="{{wordPopup}}" bindtap="closePopup">
+    <view class="popup-mask" wx:if="{{wordPopup}}" bindtap="closeWordPopup">
         <view class="popup" catchtap="stopBubble">
             <text class="popup-word">{{wordPopup.word}}</text>
+            <view class="popup-phonetic-row" wx:if="{{wordPopup.phonetic || wordPopup.pos}}">
+                <text class="popup-phonetic" wx:if="{{wordPopup.phonetic}}">{{wordPopup.phonetic}}</text>
+                <text class="popup-pos" wx:if="{{wordPopup.pos}}">{{wordPopup.pos}}</text>
+            </view>
             <view class="popup-loading" wx:if="{{wordPopup.loading}}">
                 <view class="spinner"></view>
             </view>
-            <text class="popup-meaning" wx:else>{{wordPopup.meaning}}</text>
+            <block wx:else>
+                <text class="popup-meaning">{{wordPopup.meaning}}</text>
+                <view class="popup-example" wx:if="{{wordPopup.example}}">
+                    <text class="popup-example-en">{{wordPopup.example}}</text>
+                    <text class="popup-example-cn" wx:if="{{wordPopup.exampleCn}}">{{wordPopup.exampleCn}}</text>
+                </view>
+            </block>
             <button
                 class="primary-button popup-save"
                 loading="{{savingWord}}"
                 disabled="{{savingWord || wordPopup.loading}}"
                 bindtap="saveWord"
             >加入生词本</button>
+        </view>
+    </view>
+
+    <view class="popup-mask" wx:if="{{sentencePopup}}" bindtap="closeSentencePopup">
+        <view class="popup" catchtap="stopBubble">
+            <text class="popup-sentence">{{sentencePopup.text}}</text>
+            <view class="popup-trans" wx:if="{{sentencePopup.transLoading}}">
+                <view class="spinner spinner-small"></view>
+                <text class="popup-trans-loading">翻译中…</text>
+            </view>
+            <text class="popup-trans" wx:elif="{{sentencePopup.translation}}">{{sentencePopup.translation}}</text>
+            <view class="popup-actions">
+                <view class="popup-btn" bindtap="playSentence" data-index="{{sentencePopup.index}}">🔊 听这句</view>
+                <view class="popup-btn {{sentencePopup.recording ? 'popup-btn-rec' : ''}}" bindtap="toggleRecord">
+                    {{sentencePopup.recording ? '⏹ 结束跟读' : '🎤 跟读'}}
+                </view>
+                <view class="popup-btn" wx:if="{{sentencePopup.hasRecording}}" bindtap="playMyRecording">▶ 回放我的</view>
+            </view>
+            <text class="popup-record-hint" wx:if="{{sentencePopup.recording}}">正在录音，读完点「结束跟读」</text>
         </view>
     </view>
 </view>
