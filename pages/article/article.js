@@ -1,8 +1,6 @@
 // 文章详情：逐句展示 + 播放高亮跟随 + 点句跟读 + 常用表达 + 点词查义。
 const { cloud, getDefaultModel } = require('../../utils/cloud');
 
-const recorder = wx.getRecorderManager();
-
 Page({
     data: {
         id: null,
@@ -24,7 +22,7 @@ Page({
         this.recordings = {};
         this.playMode = '';
         this.stopAt = null;
-        this.initRecorder();
+        this.recorder = null;
         this.loadArticle();
     },
 
@@ -121,8 +119,8 @@ Page({
             return;
         }
         const popup = this.data.sentencePopup;
-        if (popup && popup.recording) {
-            recorder.stop();
+        if (popup && popup.recording && this.recorder) {
+            this.recorder.stop();
         }
         this.playMode = 'sentence';
         this.stopAt = times[index + 1] !== undefined ? times[index + 1] : null;
@@ -132,30 +130,43 @@ Page({
     },
 
     // ---- 跟读录音 ----
-    initRecorder() {
-        recorder.onStop((res) => {
-            if (this.recordIndex !== null && this.recordIndex !== undefined) {
-                this.recordings[this.recordIndex] = res.tempFilePath;
-                this.setData({
-                    recording: false,
-                    'sentencePopup.recording': false,
-                    'sentencePopup.hasRecording': true,
-                });
-                this.recordIndex = null;
-            }
-        });
-        recorder.onError(() => {
-            this.setData({ recording: false });
-            if (this.data.sentencePopup) {
-                this.setData({ 'sentencePopup.recording': false });
-            }
-            wx.showToast({ title: '录音失败，请检查麦克风权限', icon: 'none' });
-        });
+    // 懒创建：仅在使用跟读时初始化，且当前环境不支持录音时优雅降级。
+    ensureRecorder() {
+        if (!wx.getRecorderManager) {
+            return null;
+        }
+        if (!this.recorder) {
+            this.recorder = wx.getRecorderManager();
+            this.recorder.onStop((res) => {
+                if (this.recordIndex !== null && this.recordIndex !== undefined) {
+                    this.recordings[this.recordIndex] = res.tempFilePath;
+                    this.setData({
+                        recording: false,
+                        'sentencePopup.recording': false,
+                        'sentencePopup.hasRecording': true,
+                    });
+                    this.recordIndex = null;
+                }
+            });
+            this.recorder.onError(() => {
+                this.setData({ recording: false });
+                if (this.data.sentencePopup) {
+                    this.setData({ 'sentencePopup.recording': false });
+                }
+                wx.showToast({ title: '录音失败，请检查麦克风权限', icon: 'none' });
+            });
+        }
+        return this.recorder;
     },
 
     toggleRecord() {
         const popup = this.data.sentencePopup;
         if (!popup) {
+            return;
+        }
+        const recorder = this.ensureRecorder();
+        if (!recorder) {
+            wx.showToast({ title: '当前环境不支持录音，请在微信中体验跟读', icon: 'none' });
             return;
         }
         if (popup.recording) {
@@ -349,8 +360,8 @@ Page({
 
     closeSentencePopup() {
         const popup = this.data.sentencePopup;
-        if (popup && popup.recording) {
-            recorder.stop();
+        if (popup && popup.recording && this.recorder) {
+            this.recorder.stop();
         }
         this.setData({ sentencePopup: null });
     },
